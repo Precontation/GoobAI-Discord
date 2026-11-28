@@ -42,6 +42,7 @@ ASSISTANT_MESSAGE_PREFIX = "Goofy Goober: "
 OWNER_USER_ID = 766046835109789716
 AI_MODEL = "qwen/qwen3.8-27b"
 MAX_CONTEXT_MESSAGES = 3
+CHARACTER_LIMIT = 2000
 
 try:
     response = requests.get(system_prompt_url)
@@ -164,7 +165,7 @@ async def on_message(message: discord.Message):
                     formattedMessages.append({"role": "user", "content": content})
 
         message_response = await get_ai_message(formattedMessages)
-        await message.reply(message_response)
+        await message.reply(message_response[:CHARACTER_LIMIT])
 
 
 @tree.command(name="ask", description="Ask Goofy Goober a question")
@@ -176,7 +177,7 @@ async def ask(interaction: discord.Interaction, question: str):
     message_response = await get_ai_message([{"role": "user", "content": question}])
 
     await interaction.followup.send(
-        f"{interaction.user.display_name}: {question}\n{ASSISTANT_MESSAGE_PREFIX}{message_response}"
+        f"{interaction.user.display_name}: {question}\n{ASSISTANT_MESSAGE_PREFIX}{message_response}"[:CHARACTER_LIMIT]
     )
 
 
