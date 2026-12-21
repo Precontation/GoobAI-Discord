@@ -209,7 +209,7 @@ async def set_prompt(
     remove_original_system_prompt = replace_original
 
     if LOG_PROMPTS:
-        print("Prompt set to '", prompt, "'")
+        print("Prompt set to '", prompt, "'; set by ", interaction.user.display_name)
 
     await interaction.response.send_message(
         f"k set :goob: 🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪",
