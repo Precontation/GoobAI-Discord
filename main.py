@@ -43,6 +43,7 @@ OWNER_USER_ID = 766046835109789716
 AI_MODEL = "qwen/qwen3.8-27b"
 MAX_CONTEXT_MESSAGES = 3
 CHARACTER_LIMIT = 2000
+LOG_PROMPTS = True
 
 try:
     response = requests.get(system_prompt_url)
@@ -177,7 +178,9 @@ async def ask(interaction: discord.Interaction, question: str):
     message_response = await get_ai_message([{"role": "user", "content": question}])
 
     await interaction.followup.send(
-        f"{interaction.user.display_name}: {question}\n{ASSISTANT_MESSAGE_PREFIX}{message_response}"[:CHARACTER_LIMIT]
+        f"{interaction.user.display_name}: {question}\n{ASSISTANT_MESSAGE_PREFIX}{message_response}"[
+            :CHARACTER_LIMIT
+        ]
     )
 
 
@@ -204,6 +207,9 @@ async def set_prompt(
 
     custom_system_prompt = prompt
     remove_original_system_prompt = replace_original
+
+    if LOG_PROMPTS:
+        print("Prompt set to '", prompt, "'")
 
     await interaction.response.send_message(
         f"k set :goob: 🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪",
