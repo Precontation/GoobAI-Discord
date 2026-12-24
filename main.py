@@ -26,8 +26,10 @@ admin_user_ids: set[int] = set(
     json.loads(os.getenv("ADMIN_USER_IDS", "[]"))
 )  # probaby shouldnt hardcode peoples user ids without asking them so yeah
 
-# Groq AI stuff
-groq_client = AsyncGroq(api_key=os.environ["GROQ_API_KEY"])
+# Groq AI stuff except secretly its google
+groq_client = AsyncGroq(
+    base_url="https://googleapis.com", api_key=os.environ["GOOGLE_API_KEY"]
+)
 system_prompt_url = (
     "https://raw.githubusercontent.com/GoobApp/goobAI-system-prompt/main/prompt.txt"
 )
@@ -41,7 +43,7 @@ remove_original_system_prompt = False
 ERROR_MESSAGE = "An error occurred :goob:"
 ASSISTANT_MESSAGE_PREFIX = "Goofy Goober: "
 OWNER_USER_ID = 766046835109789716
-AI_MODEL = "qwen/qwen3.8-27b"
+AI_MODEL = "gemma-4-31b-it"
 MAX_CONTEXT_MESSAGES = 3
 CHARACTER_LIMIT = 2000
 LOG_PROMPTS = True
