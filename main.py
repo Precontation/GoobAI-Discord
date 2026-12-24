@@ -120,7 +120,8 @@ async def on_message(message: discord.Message):
         ]
         messages.reverse()  # Reverse it to make it chronological now
 
-        formattedMessages: list[ChatCompletionMessageParam] = []
+        formatted_messages: list[ChatCompletionMessageParam] = []
+        message_ids: list[int] = []
 
         for m in messages:
             content = m.author.display_name + ": " + m.clean_content
@@ -128,7 +129,8 @@ async def on_message(message: discord.Message):
                 if m.clean_content == ERROR_MESSAGE:
                     continue  # Don't have it knowing it errored!
 
-                formattedMessages.append(
+                message_ids.append(m.id)
+                formatted_messages.append(
                     {
                         "role": "assistant",
                         "content": content.removeprefix(
@@ -150,7 +152,7 @@ async def on_message(message: discord.Message):
                             break
 
                 if img:
-                    formattedMessages.append(
+                    formatted_messages.append(
                         {
                             "role": "user",
                             "content": [
@@ -163,9 +165,53 @@ async def on_message(message: discord.Message):
                         }
                     )
                 else:
-                    formattedMessages.append({"role": "user", "content": content})
+                    formatted_messages.append({"role": "user", "content": content})
 
-        message_response = await get_ai_message(formattedMessages)
+        if (
+            message.reference
+            and message.reference.message_id
+            and message.reference.message_id not in message_ids
+        ):
+            replied_msg = message.reference.resolved
+            if not isinstance(replied_msg, discord.Message):  # make sure exists
+                try:  # but if not try to fetch it
+                    replied_msg = await message.channel.fetch_message(
+                        message.reference.message_id
+                    )
+                except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+                    replied_msg = None
+
+            if replied_msg:
+                # Check if the replied message was from the bot or a user
+                role = (
+                    "assistant" if replied_msg.author == discord_client.user else "user"
+                )
+                replied_content = (
+                    replied_msg.author.display_name + ": " + replied_msg.clean_content
+                )
+
+                if role == "assistant":
+                    replied_content = replied_content.removeprefix(
+                        ASSISTANT_MESSAGE_PREFIX
+                    )
+
+                    formatted_messages.insert(
+                        -1,  # just before current message
+                        {
+                            "role": "assistant",
+                            "content": replied_content,
+                        },
+                    )
+                else:
+                    formatted_messages.insert(
+                        -1,  # just before current message
+                        {
+                            "role": "user",
+                            "content": replied_content,
+                        },
+                    )
+
+        message_response = await get_ai_message(formatted_messages)
         await message.reply(message_response[:CHARACTER_LIMIT])
 
 
