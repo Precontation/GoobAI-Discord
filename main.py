@@ -1,5 +1,6 @@
-from groq import AsyncGroq
-from groq.types.chat import ChatCompletionMessageParam
+import base64
+from openai import AsyncClient
+from openai.types.chat import ChatCompletionMessageParam
 import discord
 import dotenv
 import os
@@ -26,10 +27,12 @@ admin_user_ids: set[int] = set(
     json.loads(os.getenv("ADMIN_USER_IDS", "[]"))
 )  # probaby shouldnt hardcode peoples user ids without asking them so yeah
 
-# Groq AI stuff except secretly its google
-groq_client = AsyncGroq(
-    base_url="https://googleapis.com", api_key=os.environ["GOOGLE_API_KEY"]
+# AI stuff
+ai_client = AsyncClient(
+    base_url="https://generativelanguage.googleapis.com/v1beta/openai/",
+    api_key=os.environ["GOOGLE_API_KEY"],
 )
+
 system_prompt_url = (
     "https://raw.githubusercontent.com/GoobApp/goobAI-system-prompt/main/prompt.txt"
 )
@@ -100,10 +103,9 @@ async def get_ai_message(formatted_messages: list[ChatCompletionMessageParam]):
         ] + formatted_messages
 
         completion = await asyncio.wait_for(
-            groq_client.chat.completions.create(
+            ai_client.chat.completions.create(
                 model=AI_MODEL,
                 messages=messages,
-                reasoning_effort="none",
                 temperature=0.6,
                 max_completion_tokens=500,
                 top_p=1,
@@ -113,7 +115,7 @@ async def get_ai_message(formatted_messages: list[ChatCompletionMessageParam]):
             timeout=25,
         )
     except Exception as e:
-        print(f"Groq failed! Error: {e}")
+        print(f"AI failed! Error: {e}")
         return ERROR_MESSAGE
 
     if len(completion.choices) != 0 and completion.choices[0].message.content:
@@ -162,19 +164,21 @@ async def on_message(message: discord.Message):
                     }
                 )
             else:
-                img = None
+                img_data_url = None
                 if m.attachments and message.id == m.id:
-                    # If there's an attached image, take the first one as context.
-                    # But only if it's the current message because it can burn tokens fast.
                     for attachment in m.attachments:
                         if (
                             attachment.content_type
                             and attachment.content_type.startswith("image/")
                         ):
-                            img = attachment.url
+                            raw_bytes = await attachment.read()
+                            b64 = base64.b64encode(raw_bytes).decode("utf-8")
+                            img_data_url = (
+                                f"data:{attachment.content_type};base64,{b64}"
+                            )
                             break
 
-                if img:
+                if img_data_url:
                     formatted_messages.append(
                         {
                             "role": "user",
@@ -182,7 +186,7 @@ async def on_message(message: discord.Message):
                                 {"type": "text", "text": content},
                                 {
                                     "type": "image_url",
-                                    "image_url": {"url": img},
+                                    "image_url": {"url": img_data_url},
                                 },
                             ],
                         }
