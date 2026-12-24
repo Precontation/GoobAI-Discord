@@ -190,9 +190,7 @@ async def ask(interaction: discord.Interaction, question: str):
 )
 @discord.app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
 @discord.app_commands.allowed_installs(guilds=True, users=True)
-async def set_prompt(
-    interaction: discord.Interaction, prompt: str = "", replace_original: bool = False
-):
+async def set_prompt(interaction: discord.Interaction, prompt: str = ""):
     global custom_system_prompt
     global remove_original_system_prompt
 
@@ -206,7 +204,7 @@ async def set_prompt(
         return
 
     custom_system_prompt = prompt
-    remove_original_system_prompt = replace_original
+    remove_original_system_prompt = True  # Previously as an option but basically always make true because adding doesnt really work
 
     if LOG_PROMPTS:
         print("Prompt set to '", prompt, "'; set by ", interaction.user.display_name)
