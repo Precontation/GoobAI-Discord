@@ -55,9 +55,9 @@ EMOJIS = {
 }
 
 
-def format_emojis(text):
+def format_emojis(text: str) -> str:
     for name, code in EMOJIS.items():
-        text = text.replace(name, code)
+        text = re.sub(rf"(?<!<a)(?<!<){re.escape(name)}(?!\d+>)", code, text)
     return text
 
 
@@ -123,7 +123,7 @@ async def get_ai_message(formatted_messages: list[ChatCompletionMessageParam]):
 @discord_client.event
 async def on_ready():
     await tree.sync()
-    print(f"Bot is logged in and ready!")
+    print("Bot is logged in and ready!")
 
 
 @discord_client.event
@@ -208,7 +208,9 @@ async def on_message(message: discord.Message):
                     "assistant" if replied_msg.author == discord_client.user else "user"
                 )
                 replied_content = (
-                    replied_msg.author.display_name + ": " + replied_msg.clean_content
+                    replied_msg.author.display_name
+                    + ": "
+                    + unformat_emojis(replied_msg.clean_content)
                 )
 
                 if role == "assistant":
@@ -233,7 +235,6 @@ async def on_message(message: discord.Message):
                     )
 
         message_response = await get_ai_message(formatted_messages)
-        message_response = format_emojis(message_response)
         await message.reply(message_response[:CHARACTER_LIMIT])
 
 
@@ -245,7 +246,6 @@ async def ask(interaction: discord.Interaction, question: str):
     question = unformat_emojis(question)
 
     message_response = await get_ai_message([{"role": "user", "content": question}])
-    message_response = format_emojis(message_response)
     await interaction.followup.send(
         f"{interaction.user.display_name}: {question}\n{ASSISTANT_MESSAGE_PREFIX}{message_response}"[
             :CHARACTER_LIMIT
@@ -268,7 +268,7 @@ async def set_prompt(interaction: discord.Interaction, prompt: str = ""):
         and interaction.user.id != OWNER_USER_ID
     ):
         await interaction.response.send_message(
-            f"nuh uh you no dont use", ephemeral=True
+            "nuh uh you no dont use", ephemeral=True
         )
         return
 
@@ -279,7 +279,9 @@ async def set_prompt(interaction: discord.Interaction, prompt: str = ""):
         print("Prompt set to '", prompt, "'; set by ", interaction.user.display_name)
 
     await interaction.response.send_message(
-        f"k set :goob: 🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪",
+        format_emojis(
+            "k set :goob: 🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪"
+        ),
         ephemeral=True,
     )
 
@@ -299,7 +301,7 @@ async def reset_prompt(interaction: discord.Interaction):
         and interaction.user.id != OWNER_USER_ID
     ):
         await interaction.response.send_message(
-            f"nuh uh you no dont use", ephemeral=True
+            "nuh uh you no dont use", ephemeral=True
         )
         return
 
@@ -310,7 +312,9 @@ async def reset_prompt(interaction: discord.Interaction):
         print("Prompt reset by ", interaction.user.display_name)
 
     await interaction.response.send_message(
-        f"k rset :goob: 🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪",
+        format_emojis(
+            "k reset :goob: 🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪"
+        ),
         ephemeral=True,
     )
 
@@ -324,14 +328,16 @@ async def reset_prompt(interaction: discord.Interaction):
 async def bless_user(interaction: discord.Interaction, user: discord.User):
     if interaction.user.id != OWNER_USER_ID:
         await interaction.response.send_message(
-            f"nuh uh you no dont use", ephemeral=True
+            "nuh uh you no dont use", ephemeral=True
         )
         return
 
     admin_user_ids.add(user.id)
 
     await interaction.response.send_message(
-        f"k blessed :goob: 🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪",
+        format_emojis(
+            "k blessed :goob: 🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪"
+        ),
         ephemeral=True,
     )
 
@@ -345,14 +351,16 @@ async def bless_user(interaction: discord.Interaction, user: discord.User):
 async def unbless_user(interaction: discord.Interaction, user: discord.User):
     if interaction.user.id != OWNER_USER_ID:
         await interaction.response.send_message(
-            f"nuh uh you no dont use", ephemeral=True
+            "nuh uh you no dont use", ephemeral=True
         )
         return
 
     admin_user_ids.discard(user.id)
 
     await interaction.response.send_message(
-        f"k unblessed :goob: 🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪",
+        format_emojis(
+            "k unblessed :goob: 🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪"
+        ),
         ephemeral=True,
     )
 
