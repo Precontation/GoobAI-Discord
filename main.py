@@ -47,6 +47,7 @@ ERROR_MESSAGE = "An error occurred :goob:"
 ASSISTANT_MESSAGE_PREFIX = "Goofy Goober: "
 OWNER_USER_ID = 766046835109789716
 AI_MODEL = "gemma-4-31b-it"
+FALLBACK_MODEL = "gemini-flash-lite-latest"
 MAX_CONTEXT_MESSAGES = 8
 CHARACTER_LIMIT = 2000
 LOG_PROMPTS = True
@@ -82,53 +83,70 @@ except requests.exceptions.RequestException as e:
 
 
 async def get_ai_message(formatted_messages: list[ChatCompletionMessageParam]):
-    try:
-        prompt = f"{system_prompt}\nWhen referring to users, use their name without an @ symbol. User messages may be formatted as Username: message. The text before the first colon is the speaker's username and is not part of what they said."
+    prompt = f"{system_prompt}\nWhen referring to users, use their name without an @ symbol. User messages may be formatted as Username: message. The text before the first colon is the speaker's username and is not part of what they said."
 
-        if remove_original_system_prompt:
-            prompt = custom_system_prompt
-        elif custom_system_prompt != "":
-            prompt += (
-                "\n\nIn addition to the system prompt, a custom one was added: "
-                + custom_system_prompt
-            )
-
-        messages = list(formatted_messages)
-        if messages and messages[0]["role"] == "user":
-            first_content = messages[0]["content"]
-            if isinstance(first_content, str):
-                messages[0] = {
-                    "role": "user",
-                    "content": f"{prompt}\n\n---\n\n{first_content}",
-                }
-            elif isinstance(first_content, list):
-                messages[0] = {  # type: ignore im genuinely just too lazy for ts
-                    "role": "user",
-                    "content": [{"type": "text", "text": prompt}] + first_content,
-                }
-        else:
-            messages.insert(0, {"role": "user", "content": prompt})
-
-        completion = await asyncio.wait_for(
-            ai_client.chat.completions.create(
-                model=AI_MODEL,
-                messages=messages,
-                temperature=0.6,
-                max_completion_tokens=500,
-                top_p=1,
-                stream=False,
-                stop=None,
-            ),
-            timeout=25,
+    if remove_original_system_prompt:
+        prompt = custom_system_prompt
+    elif custom_system_prompt != "":
+        prompt += (
+            "\n\nIn addition to the system prompt, a custom one was added: "
+            + custom_system_prompt
         )
-    except Exception as e:
-        print(f"AI failed! Error: {e}")
-        return ERROR_MESSAGE
 
-    if len(completion.choices) != 0 and completion.choices[0].message.content:
-        return format_emojis(completion.choices[0].message.content)
+    messages = list(formatted_messages)
+    if messages and messages[0]["role"] == "user":
+        first_content = messages[0]["content"]
+        if isinstance(first_content, str):
+            messages[0] = {
+                "role": "user",
+                "content": f"{prompt}\n\n---\n\n{first_content}",
+            }
+        elif isinstance(first_content, list):
+            messages[0] = {  # type: ignore im genuinely just too lazy for ts
+                "role": "user",
+                "content": [{"type": "text", "text": prompt}] + first_content,
+            }
     else:
-        return ERROR_MESSAGE
+        messages.insert(0, {"role": "user", "content": prompt})
+
+    models = [AI_MODEL, FALLBACK_MODEL]
+
+    for model in models:
+        options = {}
+        if model.startswith("gemma-4"):
+            # Turns off thinking!
+            options["extra_body"] = {
+                "extra_body": {
+                    "google": {"thinking_config": {"thinking_level": "minimal"}}
+                }
+            }
+
+        try:
+            completion = await asyncio.wait_for(
+                ai_client.with_options(max_retries=0).chat.completions.create(
+                    model=model,
+                    messages=messages,
+                    temperature=0.6,
+                    max_completion_tokens=500,
+                    top_p=1,
+                    **options,
+                ),
+                timeout=15,
+            )
+            if completion.choices:
+                text = completion.choices[0].message.content or ""
+                # Gemma might put thinking in the reply, so remove it
+                # ew open source model
+                text = re.sub(
+                    r"<thought>.*?(?:</thought>|\Z)", "", text, flags=re.DOTALL
+                ).strip()
+                if text:
+                    return format_emojis(text)
+            print(f"{model} returned an empty response", flush=True)
+        except Exception as e:
+            print(f"{model} failed! {type(e).__name__}: {e}", flush=True)
+
+    return ERROR_MESSAGE
 
 
 @discord_client.event
