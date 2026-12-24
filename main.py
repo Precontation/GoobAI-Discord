@@ -6,6 +6,7 @@ import os
 import json
 import requests
 import asyncio
+import re
 
 dotenv.load_dotenv()
 
@@ -44,6 +45,26 @@ AI_MODEL = "qwen/qwen3.8-27b"
 MAX_CONTEXT_MESSAGES = 3
 CHARACTER_LIMIT = 2000
 LOG_PROMPTS = True
+EMOJIS = {
+    ":goob:": "<:goob:1585634547553407069>",
+    ":clicked:": "<:clicked:1585634223392301167>",
+    ":button:": "<:button:1585634213481292028>",
+    ":melon_cursor:": "<:melon_cursor:1585634203205116005>",
+    ":dumb_cursor:": "<:dumb_cursor:1585634192220487811>",
+    ":cursor:": "<:cursor:1585634171475460136>",
+}
+
+
+def format_emojis(text):
+    for name, code in EMOJIS.items():
+        text = text.replace(name, code)
+    return text
+
+
+def unformat_emojis(text: str) -> str:
+    # Converts Discord emojis like <:name:123456789> or <a:name:123456789> into :name:
+    return re.sub(r"<a?:([a-zA-Z0-9_]+):\d+>", r":\1:", text)
+
 
 try:
     response = requests.get(system_prompt_url)
@@ -94,7 +115,7 @@ async def get_ai_message(formatted_messages: list[ChatCompletionMessageParam]):
         return ERROR_MESSAGE
 
     if len(completion.choices) != 0 and completion.choices[0].message.content:
-        return completion.choices[0].message.content
+        return format_emojis(completion.choices[0].message.content)
     else:
         return ERROR_MESSAGE
 
@@ -124,7 +145,7 @@ async def on_message(message: discord.Message):
         message_ids: list[int] = []
 
         for m in messages:
-            content = m.author.display_name + ": " + m.clean_content
+            content = m.author.display_name + ": " + unformat_emojis(m.clean_content)
             if m.author == discord_client.user:
                 if m.clean_content == ERROR_MESSAGE:
                     continue  # Don't have it knowing it errored!
@@ -212,6 +233,7 @@ async def on_message(message: discord.Message):
                     )
 
         message_response = await get_ai_message(formatted_messages)
+        message_response = format_emojis(message_response)
         await message.reply(message_response[:CHARACTER_LIMIT])
 
 
@@ -220,9 +242,10 @@ async def on_message(message: discord.Message):
 @discord.app_commands.allowed_installs(guilds=True, users=True)
 async def ask(interaction: discord.Interaction, question: str):
     await interaction.response.defer()
+    question = unformat_emojis(question)
 
     message_response = await get_ai_message([{"role": "user", "content": question}])
-
+    message_response = format_emojis(message_response)
     await interaction.followup.send(
         f"{interaction.user.display_name}: {question}\n{ASSISTANT_MESSAGE_PREFIX}{message_response}"[
             :CHARACTER_LIMIT
