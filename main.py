@@ -216,6 +216,37 @@ async def set_prompt(interaction: discord.Interaction, prompt: str = ""):
 
 
 @tree.command(
+    name="reset_prompt",
+    description="YOU DONT GET TO USE ONLY I (and people i allow) DO ASKDLFJALSDKJF",
+)
+@discord.app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
+@discord.app_commands.allowed_installs(guilds=True, users=True)
+async def reset_prompt(interaction: discord.Interaction):
+    global custom_system_prompt
+    global remove_original_system_prompt
+
+    if (
+        interaction.user.id not in admin_user_ids
+        and interaction.user.id != OWNER_USER_ID
+    ):
+        await interaction.response.send_message(
+            f"nuh uh you no dont use", ephemeral=True
+        )
+        return
+
+    custom_system_prompt = ""
+    remove_original_system_prompt = False  # Previously as an option but basically always make true because adding doesnt really work
+
+    if LOG_PROMPTS:
+        print("Prompt reset by ", interaction.user.display_name)
+
+    await interaction.response.send_message(
+        f"k rset :goob: 🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪🫪",
+        ephemeral=True,
+    )
+
+
+@tree.command(
     name="bless_user",
     description="YOU NO GET TO USE >:(",
 )
