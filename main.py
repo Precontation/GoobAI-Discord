@@ -93,14 +93,21 @@ async def get_ai_message(formatted_messages: list[ChatCompletionMessageParam]):
                 + custom_system_prompt
             )
 
-        formatted_prompt: ChatCompletionMessageParam = {
-            "role": "system",
-            "content": prompt,
-        }
-
-        messages: list[ChatCompletionMessageParam] = [
-            formatted_prompt
-        ] + formatted_messages
+        messages = list(formatted_messages)
+        if messages and messages[0]["role"] == "user":
+            first_content = messages[0]["content"]
+            if isinstance(first_content, str):
+                messages[0] = {
+                    "role": "user",
+                    "content": f"{prompt}\n\n---\n\n{first_content}",
+                }
+            elif isinstance(first_content, list):
+                messages[0] = {  # type: ignore im genuinely just too lazy for ts
+                    "role": "user",
+                    "content": [{"type": "text", "text": prompt}] + first_content,
+                }
+        else:
+            messages.insert(0, {"role": "user", "content": prompt})
 
         completion = await asyncio.wait_for(
             ai_client.chat.completions.create(
